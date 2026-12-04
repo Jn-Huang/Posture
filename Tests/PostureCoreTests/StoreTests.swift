@@ -60,6 +60,7 @@ final class StoreTests: XCTestCase {
         var f = PoseFrame()
         f.face = FaceBox(cx: 0.6, cy: 0.6, w: 0.3, h: 0.35)
         f.yaw = 0
+        f.lid = 105
         var profiles = PostureProfiles()
         profiles.add(try PostureBaseline.calibrate(Array(repeating: f, count: 8), at: t0), setupKey: "builtin", name: "MacBook")
         store.save(profiles)
@@ -68,5 +69,25 @@ final class StoreTests: XCTestCase {
         var rec = PostureRecording(setupKey: "builtin", setupName: "MacBook", createdAt: t0)
         rec.frames = [.init(t: 0, label: "good", frame: f), .init(t: 0.5, label: "away", frame: nil)]
         XCTAssertEqual(try PostureStore.loadRecording(try store.save(rec)), rec)
+    }
+
+    func testFilesWithoutLidAnglesStillLoad() throws {
+        try fm.createDirectory(at: store.folder, withIntermediateDirectories: true)
+        try Data("""
+            {"profiles":[{"setupKey":"builtin","name":"MacBook","baselines":[{"createdAt":"2026-12-02T10:00:00Z","facing":0,
+            "view":"front","metrics":{"earCount":2,"faceSize":0.35,"headX":0.67,"headY":0.6,"shoulderCount":2}}]}]}
+            """.utf8).write(to: store.calibrationsURL)
+        let b = try XCTUnwrap(store.loadProfiles().profile(for: "builtin")?.baselines.first)
+        XCTAssertEqual(b.metrics.headY, 0.6)
+        XCTAssertNil(b.lid)
+
+        let url = root.appendingPathComponent("old.json")
+        try Data("""
+            {"createdAt":"2026-12-02T10:00:00Z","setupKey":"builtin","setupName":"MacBook",
+            "frames":[{"t":0,"label":"work","frame":{"face":{"cx":0.6,"cy":0.6,"h":0.35,"w":0.3}}}]}
+            """.utf8).write(to: url)
+        let frame = try XCTUnwrap(PostureStore.loadRecording(url).frames.first?.frame)
+        XCTAssertEqual(frame.face?.cy, 0.6)
+        XCTAssertNil(frame.lid)
     }
 }
