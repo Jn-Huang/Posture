@@ -121,6 +121,9 @@ final class Checker: ObservableObject {
         if let issue = coach.notice {
             notice.show(.issue(issue))
         } else if case .issue = notice.notice {
+            // Sat up: the notice turns into "That's better" for a moment. Gone for any other reason: hide.
+            if coach.confirming { notice.show(.fixed) } else { notice.hide() }
+        } else if notice.notice == .fixed, !coach.confirming {
             notice.hide()
         }
     }

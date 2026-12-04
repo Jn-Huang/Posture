@@ -2,7 +2,7 @@
 
 A small macOS menu bar app that watches how you sit through the built-in camera and tells you when you've been sitting badly for a while.
 
-<p align="center"><img src="shots/notice.gif" alt="The five checks are listed under Check, and the two setups, Laptop and With a monitor, under Setup. The animation shows two combinations, lighting one of each. 1. Leaning in, on the laptop: seen from the side, a sketch of a person at a laptop leans in toward the screen. 2. Leaning to one side, with a monitor: seen from behind, the person faces a monitor with the laptop and its camera in front of it, and leans to one side. Each time, the notice naming the problem appears at the top of the screen they are looking at, and goes away when they sit up. The screens are mock-ups showing the app's real notice" width="80%"></p>
+<p align="center"><img src="shots/notice.gif" alt="The five checks are listed under Check, and the two setups, Laptop and With a monitor, under Setup. The animation shows two combinations, lighting one of each. 1. Leaning in, on the laptop: seen from the side, a sketch of a person at a laptop leans in toward the screen. 2. Leaning to one side, with a monitor: seen from behind, the person faces a monitor with the laptop and its camera in front of it, and leans to one side. Each time, the notice naming the problem appears at the top of the screen they are looking at; when they sit up it turns green, says That's better, and goes away. The screens are mock-ups showing the app's real notice" width="80%"></p>
 
 ## What it checks
 
@@ -20,7 +20,8 @@ It works in two setups:
 The animation above shows two of the combinations.
 
 A problem counts once it has lasted 10 seconds. A notice appears after 20 seconds of poor posture
-within a minute, at most once every three minutes, and goes away when you sit up. Checks stop while
+within a minute, at most once every three minutes. When you sit up it turns green and says "That's
+better" for 2 seconds, then goes away. Checks stop while
 you're away, the screen is locked or asleep, or the lid is closed. **Pause** in the menu stops them
 until you resume.
 

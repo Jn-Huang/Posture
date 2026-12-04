@@ -4,6 +4,8 @@ import PostureCore
 
 enum Notice: Equatable {
     case issue(PostureIssue)
+    /// Shown briefly in place of the issue when you sit up.
+    case fixed
     /// A desk setup with no calibration yet (named).
     case calibrate(String)
 }
@@ -15,27 +17,47 @@ struct NoticeView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: isIssue ? "figure.stand" : "camera.viewfinder")
-                .font(.title2).foregroundStyle(isIssue ? Color.orange : Color.accentColor).frame(width: 28)
+            Image(systemName: icon).font(.title2).foregroundStyle(tint).frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline)
                 Text(subtitle).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            if !isIssue { Button("Calibrate", action: onCalibrate) }
-            Button("Not now", action: onNotNow).help(isIssue ? "Stop checking for 30 minutes" : "")
+            switch notice {
+            case .issue: Button("Not now", action: onNotNow).help("Stop checking for 30 minutes")
+            case .fixed: EmptyView()
+            case .calibrate:
+                Button("Calibrate", action: onCalibrate)
+                Button("Not now", action: onNotNow)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(width: 420)
+        .background(Color.green.opacity(notice == .fixed ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 14))
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
     }
 
-    private var isIssue: Bool { if case .issue = notice { true } else { false } }
+    private var icon: String {
+        switch notice {
+        case .issue: "figure.stand"
+        case .fixed: "checkmark.circle.fill"
+        case .calibrate: "camera.viewfinder"
+        }
+    }
+
+    private var tint: Color {
+        switch notice {
+        case .issue: .orange
+        case .fixed: .green
+        case .calibrate: .accentColor
+        }
+    }
 
     private var title: String {
         switch notice {
         case .issue(let i): i.title
+        case .fixed: "That's better"
         case .calibrate: "Set up posture checks"
         }
     }
@@ -43,6 +65,7 @@ struct NoticeView: View {
     private var subtitle: String {
         switch notice {
         case .issue(let i): i.advice
+        case .fixed: "Keep it up."
         case .calibrate(let name): "New desk setup: \(name). Sit up straight for a few seconds so Posture learns it."
         }
     }

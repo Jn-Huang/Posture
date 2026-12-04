@@ -74,6 +74,63 @@ final class PostureCoachTests: XCTestCase {
         XCTAssertEqual(changes.shown, [20])
     }
 
+    func testSittingUpShowsThatsBetterFor2SecondsThenNothing() {
+        XCTAssertEqual(PostureCoach.confirmFor, 2)
+        run(20, .bad(.slouching))
+        XCTAssertFalse(coach.confirming, "not while the notice shows")
+        run(2, .good)                // t = 22: fixed
+        XCTAssertNil(coach.notice)
+        XCTAssertTrue(coach.confirming)
+        run(1, .good)
+        XCTAssertTrue(coach.confirming)
+        run(1, .good)                // t = 24: 2 s later
+        XCTAssertFalse(coach.confirming)
+        run(30, .good)
+        XCTAssertFalse(coach.confirming)
+    }
+
+    func testNoConfirmationWithoutANotice() {
+        run(10, .bad(.slouching))
+        run(5, .good)
+        XCTAssertFalse(coach.confirming)
+    }
+
+    func testNoConfirmationWhenTheNoticeTimesOut() {
+        run(20, .bad(.slouching))
+        run(Int(PostureCoach.timeout), .bad(.slouching))
+        XCTAssertNil(coach.notice)
+        XCTAssertFalse(coach.confirming)
+        run(5, .good)
+        XCTAssertFalse(coach.confirming, "sitting up after the notice went isn't confirmed")
+    }
+
+    func testNoConfirmationWhenChecksAreHeld() {
+        // Not now, Pause, away, a locked screen or a closed lid all reach the coach as .held.
+        run(20, .bad(.slouching))
+        run(1, .held)
+        XCTAssertNil(coach.notice)
+        XCTAssertFalse(coach.confirming)
+        run(5, .good)
+        XCTAssertFalse(coach.confirming)
+    }
+
+    func testConfirmationEndsWhenChecksAreHeld() {
+        run(20, .bad(.slouching))
+        run(2, .good)
+        XCTAssertTrue(coach.confirming)
+        run(1, .held)
+        XCTAssertFalse(coach.confirming)
+    }
+
+    func testConfirmationEndsWhenPostureSlipsAgain() {
+        run(20, .bad(.slouching))
+        run(2, .good)
+        XCTAssertTrue(coach.confirming)
+        run(1, .bad(.slouching))
+        XCTAssertFalse(coach.confirming)
+        XCTAssertNil(coach.notice, "the cooldown still holds")
+    }
+
     func testNoticeFollowsTheWorstProblem() {
         run(20, .bad(.slouching))
         run(1, .bad(.headDown))
