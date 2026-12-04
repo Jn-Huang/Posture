@@ -40,6 +40,7 @@ final class Checker: ObservableObject {
     private let coach = PostureCoach()
     private let notice = NoticePanel()
     private let hasCamera = PostureCamera.builtIn != nil
+    private let lid = LidSensor()
     private let logger = Logger(subsystem: "local.posture", category: "checks")
     private var heldSince: Date?
     private var clearSince: Date?
@@ -64,7 +65,10 @@ final class Checker: ObservableObject {
         }
         notice.onNotNow = { [weak self] in self?.notNow() }
         loadProfile()
+        log("lid angle: \(Self.describe(lid.angle))")
     }
+
+    private static func describe(_ lid: Double?) -> String { lid.map { "\(Int($0))°" } ?? "not reported" }
 
     func apply(_ p: Preferences) {
         sensitivity = p.sensitivity
@@ -197,6 +201,8 @@ final class Checker: ObservableObject {
     }
 
     private func received(_ frame: PoseFrame?, at t: Date) {
+        var frame = frame
+        frame?.lid = lid.angle
         frameObserver?(frame)
         lastReading = (t, detector.add(frame, at: t))
         if let start = workLog?.createdAt, !windowOpen {
@@ -231,7 +237,7 @@ final class Checker: ObservableObject {
         profiles.add(baseline, setupKey: setup.key, name: setup.name)
         PostureStore.standard.save(profiles)
         loadProfile()
-        log("calibrated \(setup.name): \(baseline.view.rawValue) view")
+        log("calibrated \(setup.name): \(baseline.view.rawValue) view, lid \(Self.describe(baseline.lid))")
     }
 
     private func loadProfile() {

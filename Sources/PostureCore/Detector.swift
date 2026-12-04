@@ -291,9 +291,11 @@ public final class PostureDetector {
 
     public func add(_ frame: PoseFrame?, at now: Date) -> PostureReading {
         guard !baselines.isEmpty else { reset(); return PostureReading(status: .notCalibrated) }
-        guard let frame, let m = try? PostureMetrics(frame) else { return gap(.noPerson, now) }
+        guard let frame, var m = try? PostureMetrics(frame) else { return gap(.noPerson, now) }
         guard let i = PostureScoring.bestBaseline(m, baselines, thresholds) else { return gap(.notComparable, now) }
         let b = baselines[i]
+        // The lid has moved since this calibration: measure the frame as the camera saw you then.
+        m = (try? PostureMetrics(LidTilt.corrected(frame, to: b, pitchDownSign: thresholds.pitchDownSign))) ?? m
         let checks = PostureIssue.allCases.filter { enabled.contains($0) && $0.applies(to: b.view) }
         let raw = PostureScoring.scores(m, vs: b, thresholds).filter { checks.contains($0.key) }
         // Scores against another calibration (you now face the other screen) don't mix with these.

@@ -19,8 +19,9 @@ public struct FaceBox: Codable, Equatable {
     public init(cx: Double, cy: Double, w: Double, h: Double) { self.cx = cx; self.cy = cy; self.w = w; self.h = h }
 }
 
-/// What Vision found in one camera frame. Only raw values, so a recording can be analysed again
-/// after the formulas change. Body points are present only when Vision is reasonably sure of them.
+/// What Vision found in one camera frame, and the lid angle. Only raw values, so a recording can be
+/// analysed again after the formulas change. Body points are present only when Vision is reasonably
+/// sure of them.
 public struct PoseFrame: Codable, Equatable {
     public var face: FaceBox?
     /// Face angles in degrees, as Vision reports them (relative to the camera).
@@ -34,6 +35,8 @@ public struct PoseFrame: Codable, Equatable {
     public var rightEar: P2?
     public var leftShoulder: P2?
     public var rightShoulder: P2?
+    /// The MacBook's lid angle in degrees (see `LidTilt`), on Macs that report it.
+    public var lid: Double?
 
     public init() {}
 }
@@ -131,6 +134,8 @@ public struct PostureBaseline: Codable, Equatable {
     /// +1 if you face toward +x in the frame, -1 toward -x, 0 if the camera is in front of you.
     public var facing: Double
     public var createdAt: Date
+    /// The lid angle while calibrating, on Macs that report it.
+    public var lid: Double?
 
     /// Turned this far (yaw) from the camera, the camera sees you from the side.
     public static let angledYaw: Double = 25
@@ -177,7 +182,7 @@ public struct PostureBaseline: Codable, Equatable {
         let view = classify(m)
         var facing = 0.0
         if view == .angled, let off = m.noseOffset, abs(off) > 0.05 { facing = off > 0 ? 1 : -1 }
-        return PostureBaseline(metrics: m, view: view, facing: facing, createdAt: date)
+        return PostureBaseline(metrics: m, view: view, facing: facing, createdAt: date, lid: frames.compactMap(\.lid).median)
     }
 
     /// Things about this calibration that make the checks less reliable.
@@ -217,6 +222,8 @@ public struct PostureProfile: Codable, Equatable {
     }
 
     public mutating func add(_ b: PostureBaseline) {
+        // Calibrations without a lid angle can't follow the lid: once there's one with it, they go.
+        if b.lid != nil { baselines.removeAll { $0.lid == nil } }
         if let yaw = b.metrics.yaw,
            let i = baselines.firstIndex(where: { $0.metrics.yaw.map { abs($0 - yaw) <= Self.sameDirection } ?? false }) {
             baselines[i] = b

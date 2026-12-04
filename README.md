@@ -49,6 +49,10 @@ look at the screen you use most, and press **Calibrate**. Each setup is calibrat
 picked up automatically. With the MacBook beside a monitor, press **Add Another Screen** while
 looking at the other screen.
 
+On MacBooks that report their lid angle, Posture corrects for it, so after calibrating once you can
+open the screen to any angle. This assumes the MacBook sits level; a new chair height or a laptop
+stand needs a new calibration.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
