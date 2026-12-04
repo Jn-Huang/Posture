@@ -1,0 +1,53 @@
+# Posture
+
+A small macOS menu bar app that watches how you sit through the built-in camera and tells you when you've been sitting badly for a while.
+
+<p align="center"><img src="shots/notice.gif" alt="The five checks are listed under Check, and the two setups, Laptop and With a monitor, under Setup. The animation shows two combinations, lighting one of each. 1. Leaning in, on the laptop: seen from the side, a sketch of a person at a laptop leans in toward the screen. 2. Leaning to one side, with a monitor: seen from behind, the person faces a monitor with the laptop and its camera in front of it, and leans to one side. Each time, the notice naming the problem appears at the top of the screen they are looking at, and goes away when they sit up. The screens are mock-ups showing the app's real notice" width="80%"></p>
+
+## What it checks
+
+- Leaning in toward the screen
+- Slouching
+- Head pushed forward, when the camera sees you from the side
+- Head tilted down
+- Leaning to one side, when the camera faces you
+
+It works in two setups:
+
+- A MacBook on its own, where the camera faces you
+- A MacBook with an external monitor, the MacBook in front of the monitor (the camera faces you) or beside it (the camera sees you from the side)
+
+The animation above shows two of the combinations.
+
+A problem counts once it has lasted 10 seconds. A notice appears after 20 seconds of poor posture
+within a minute, at most once every three minutes, and goes away when you sit up. Checks stop while
+you're away, the screen is locked or asleep, or the lid is closed. **Pause** in the menu stops them
+until you resume.
+
+## How it works
+
+<p align="center"><img src="shots/how-it-works.svg" alt="The built-in camera feeds two Apple Vision models, face and body pose. Posture compares them with your calibration, confirms the problem lasts, and shows a notice. Everything runs on your Mac" width="60%"></p>
+
+While checking, Posture uses about 7–9% of one CPU core (measured on an M3 MacBook Air). We also
+tried Vision's 3D body pose (`VNDetectHumanBodyPose3DRequest`): it used 19–29% of a core and its
+memory kept growing, so Posture stays with 2D.
+
+## Install
+
+Needs macOS 14 or later and a Mac with a built-in camera.
+
+```bash
+scripts/build-app.sh --install
+open ~/Applications/Posture.app
+```
+
+## Calibrate
+
+On first launch Posture asks for the camera and opens the calibration window. Sit up straight,
+look at the screen you use most, and press **Calibrate**. Each setup is calibrated once and
+picked up automatically. With the MacBook beside a monitor, press **Add Another Screen** while
+looking at the other screen.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
