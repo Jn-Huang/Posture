@@ -59,8 +59,10 @@ public enum PostureSensitivity: String, Codable, CaseIterable {
 
 /// How far from your calibrated posture counts as a problem. Distances are in face heights.
 public struct PostureThresholds {
-    /// Face this much bigger than at calibration (you moved closer).
-    public var closerRatio = 0.12
+    /// Face this much bigger than at calibration (you moved closer). In real work logs, faces at a
+    /// normal working distance were 10–20% bigger than at calibration, at times 30%; reading up close
+    /// made them 30–65% bigger.
+    public var closerRatio = 0.25
     /// Side view: head moved this far toward the screen.
     public var headShift = 0.5
     /// Head this much lower in the frame.

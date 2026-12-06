@@ -74,7 +74,7 @@ final class CalibrationModel: ObservableObject {
 
     func calibrate() {
         stop()
-        speak("Sit up straight and look at the screen you use most.")
+        speak("Sit upright at your usual distance, about an arm's length away, and look at the screen you use most.")
         let start = Date()
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             guard let self else { return }
@@ -220,7 +220,7 @@ struct CalibrationView: View {
         switch m.phase {
         case .idle:
             Text(m.summary)
-            Text("Sit the way you do when sitting well, look at the screen you use most, and press Calibrate.")
+            Text("Sit upright at your usual distance, about an arm's length away, look at the screen you use most, and press Calibrate.")
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Calibrate", action: m.calibrate).keyboardShortcut(.defaultAction)
@@ -228,7 +228,7 @@ struct CalibrationView: View {
                 Button("Close", action: close)
             }
         case .countdown:
-            Text("Get ready: sit up straight and look at your main screen.")
+            Text("Get ready: sit upright, an arm's length away, and look at your main screen.")
         case .collecting(let progress):
             Text("Hold still…")
             ProgressView(value: progress)

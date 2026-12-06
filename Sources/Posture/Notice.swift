@@ -66,7 +66,7 @@ struct NoticeView: View {
         switch notice {
         case .issue(let i): i.advice
         case .fixed: "Keep it up."
-        case .calibrate(let name): "New desk setup: \(name). Sit up straight for a few seconds so Posture learns it."
+        case .calibrate(let name): "New desk setup: \(name). Sit upright at your usual distance for a few seconds so Posture learns it."
         }
     }
 }

@@ -151,7 +151,7 @@ public struct PostureBaseline: Codable, Equatable {
     public static let angledYaw: Double = 25
     public static let minFrames = 8
 
-    /// Builds a baseline from frames taken while you sit up straight.
+    /// Builds a baseline from frames taken while you sit well, at your usual distance.
     public static func calibrate(_ frames: [PoseFrame], at date: Date) throws -> PostureBaseline {
         let ms = frames.compactMap { try? PostureMetrics($0) }
         guard ms.count >= minFrames else { throw PostureError.notEnoughFrames(found: ms.count, needed: minFrames) }

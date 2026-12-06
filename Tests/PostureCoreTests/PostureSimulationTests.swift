@@ -64,12 +64,13 @@ final class PostureSimulationTests: XCTestCase {
         }
     }
 
-    /// Pushing your head 10 cm forward is caught from any position. (7 cm is borderline from the
-    /// side: caught in about half the runs.)
+    /// Pushing your head 10 cm forward is caught from the side. (7 cm is borderline: caught in about
+    /// half the runs.) Straight on, it only makes your face bigger, so it counts as leaning in once
+    /// that passes the limit: 14 cm from 60 cm.
     func testClearHeadForwardIsCaught() throws {
         for setup in Self.setups {
             for seed in Self.seeds {
-                let r = try PostureEvaluation.run(simulateSession(cameraAngle: setup.angle, seed: seed, amount: 1.5))
+                let r = try PostureEvaluation.run(simulateSession(cameraAngle: setup.angle, seed: seed, amount: setup.angle == 0 ? 2 : 1.5))
                 let row = try XCTUnwrap(r.rows.first { $0.label == "headForward" })
                 XCTAssertEqual(row.caught, true, "\(setup.name), seed \(seed): \(Int(row.score * 100))%")
             }
@@ -95,10 +96,13 @@ final class PostureSimulationTests: XCTestCase {
         }
     }
 
+    /// Straight on, leaning in shows as your face getting bigger, so it takes a lean in proportion to
+    /// how far you sit: 17 cm from 60 cm, 23 cm from 80 cm.
     func testDistanceAndCameraHeightDontMatter() throws {
         for angle in [0.0, -45] {
             for (distance, height) in [(0.45, 0.0), (0.8, 0.0), (0.6, 0.25), (0.75, -0.05)] {
-                let r = try PostureEvaluation.run(simulateSession(cameraAngle: angle, seed: 4, height: height, distance: distance))
+                let amount = angle == 0 ? max(1, distance / 0.6) : 1
+                let r = try PostureEvaluation.run(simulateSession(cameraAngle: angle, seed: 4, height: height, distance: distance, amount: amount))
                 for row in r.rows where ["good", "slouch", "leanIn", "headDown"].contains(row.label) {
                     XCTAssertEqual(row.caught, true, "camera \(angle)°, \(distance) m away, \(height) m up: \(row.label)")
                 }

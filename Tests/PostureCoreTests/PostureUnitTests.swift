@@ -197,10 +197,14 @@ final class PostureUnitTests: XCTestCase {
 
     func testSensitivity() throws {
         let b = try baseline()
-        let slightlyClose = frame(h: 0.35 * 1.1)                // 10% closer
+        // 20% bigger: as close as people sat while working in real logs, against a calibration taken
+        // a little further back.
+        let slightlyClose = frame(h: 0.35 * 1.2)
         var t = 0.0
         let strict = PostureDetector(baselines: [b], thresholds: PostureThresholds().scaled(by: .strict))
         XCTAssertEqual(feed(strict, slightlyClose, seconds: 12, from: &t).status, .bad(.leaningIn))
+        t = 0
+        XCTAssertEqual(feed(PostureDetector(baselines: [b]), slightlyClose, seconds: 12, from: &t).status, .good)
         t = 0
         let gentle = PostureDetector(baselines: [b], thresholds: PostureThresholds().scaled(by: .gentle))
         XCTAssertEqual(feed(gentle, slightlyClose, seconds: 12, from: &t).status, .good)

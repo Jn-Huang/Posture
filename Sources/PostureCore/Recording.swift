@@ -27,7 +27,7 @@ public struct PostureRecording: Codable, Equatable {
 
     /// The poses of a guided session, in order, with how long each is held.
     public static let script: [(label: String, prompt: String, seconds: Double)] = [
-        ("calibrate", "Sit up straight and look at the screen you use most. Hold still.", 6),
+        ("calibrate", "Sit upright at your usual distance, about an arm's length away, and look at the screen you use most. Hold still.", 6),
         ("good", "Keep sitting well. Work normally.", 15),
         ("slouch", "Now slouch, the way you do when you're tired.", 20),
         ("leanIn", "Lean in toward the screen, as if reading small text.", 20),

@@ -47,10 +47,10 @@ open ~/Applications/Posture.app
 
 ## Calibrate
 
-On first launch Posture asks for the camera and opens the calibration window. Sit up straight,
-look at the screen you use most, and press **Calibrate**. Each setup is calibrated once and
-picked up automatically. With the MacBook beside a monitor, press **Add Another Screen** while
-looking at the other screen.
+On first launch Posture asks for the camera and opens the calibration window. Sit upright at
+your usual distance, about an arm's length away, look at the screen you use most, and press
+**Calibrate**. Each setup is calibrated once and picked up automatically. With the MacBook beside
+a monitor, press **Add Another Screen** while looking at the other screen.
 
 On MacBooks that report their lid angle, Posture corrects for it, so after calibrating once you can
 open the screen to any angle. This assumes the MacBook sits level; a new chair height or a laptop
