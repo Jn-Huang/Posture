@@ -25,6 +25,9 @@ better" for 2 seconds, then goes away. Checks stop while
 you're away, the screen is locked or asleep, or the lid is closed. **Pause** in the menu stops them
 until you resume.
 
+Click the menu bar icon to see the camera picture next to how each check reads (only shown, never saved).
+Right-click or Control-click it for the menu: Pause, Calibrate, Settings, Open at Login and Quit.
+
 ## How it works
 
 <p align="center"><img src="shots/how-it-works.svg" alt="The built-in camera feeds two Apple Vision models, face and body pose. Posture compares them with your calibration, confirms the problem lasts, and shows a notice. Everything runs on your Mac" width="60%"></p>

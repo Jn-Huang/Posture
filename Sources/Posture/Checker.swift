@@ -35,6 +35,8 @@ final class Checker: ObservableObject {
     let detector = PostureDetector(baselines: [])
     /// Sees every analysed frame while the calibration window is open.
     var frameObserver: ((PoseFrame?) -> Void)?
+    /// While the live window is on screen the camera stays on, even when the checks are held.
+    var showingPicture = false
     var onOpenCalibration: () -> Void = {}
 
     private let coach = PostureCoach()
@@ -141,6 +143,7 @@ final class Checker: ObservableObject {
         }
         guard hasCamera else { state = .unavailable("no built-in camera"); return .held }
         if let e = cameraError { state = .unavailable(e); camera.stop(); return .held }
+        if showingPicture { startCamera() }
 
         // The calibration window wants the camera whatever else is going on.
         if windowOpen {
@@ -151,14 +154,14 @@ final class Checker: ObservableObject {
         if let reason = holdReason {
             clearSince = nil
             heldSince = heldSince ?? now
-            if now.timeIntervalSince(heldSince!) >= Self.stopDelay { camera.stop() }
+            if now.timeIntervalSince(heldSince!) >= Self.stopDelay, !showingPicture { camera.stop() }
             state = .held(reason)
             return .held
         }
         heldSince = nil
         if detector.baselines.isEmpty {
             state = .notCalibrated
-            camera.stop()
+            if !showingPicture { camera.stop() }
             if notice.notice == nil, promptedSetups.insert(setup.key).inserted {
                 notice.show(.calibrate(setup.name))
                 notice.hide(after: 60)

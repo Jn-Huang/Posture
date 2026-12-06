@@ -3,15 +3,18 @@ import SwiftUI
 import ServiceManagement
 import PostureCore
 
-/// The menu bar item, the settings window and posture:// commands. Ticks the checks once a second.
+/// The menu bar item, the windows and posture:// commands. Ticks the checks once a second.
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let firstLaunch: Bool
     private let checker = Checker(preferences: .load())
     private lazy var calibration = CalibrationWindow(checker: checker)
+    private lazy var live = LiveWindow(checker: checker) { [weak self] in
+        self?.menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+    private let menu = NSMenu()
     private var statusItem: NSStatusItem!
     private var timer: Timer?
     private var settingsWindow: NSWindow?
-    private var liveWindow: NSWindow?
     private var shownSymbol = ""
 
     init(firstLaunch: Bool) {
@@ -28,8 +31,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.menu = NSMenu()
-        statusItem.menu?.delegate = self
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(clicked)
+        statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        menu.delegate = self
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(t, forMode: .common)       // keep ticking while the menu is open
         timer = t
@@ -60,6 +65,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Menu
 
+    /// A click opens the window; a right-click or Control-click shows the menu.
+    @objc private func clicked() {
+        let e = NSApp.currentEvent
+        guard e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true else { return showLive() }
+        statusItem.menu = menu      // for this click only
+        statusItem.button?.performClick(nil)
+    }
+
+    func menuDidClose(_ menu: NSMenu) { statusItem.menu = nil }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.addItem(withTitle: checker.statusLine, action: nil, keyEquivalent: "")
@@ -82,11 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openCalibration() { calibration.show() }
 
-    @objc private func showLive() {
-        if liveWindow == nil { liveWindow = LiveWindow.make(checker: checker) }
-        NSApp.activate(ignoringOtherApps: true)
-        liveWindow?.makeKeyAndOrderFront(nil)
-    }
+    @objc private func showLive() { live.show() }
 
     @objc private func togglePause() {
         if checker.isPaused { checker.resume() } else { checker.pause() }

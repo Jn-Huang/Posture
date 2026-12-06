@@ -2,39 +2,82 @@ import AppKit
 import SwiftUI
 import PostureCore
 
-/// A window with one live bar per check, sized to the window so it reads well in full screen. It
-/// only shows what the checks already measure: opening it never starts the camera.
-enum LiveWindow {
-    static func make(checker: Checker) -> NSWindow {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 680, height: 440),
-                         styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        w.title = "Posture"
-        w.contentView = NSHostingView(rootView: LiveView(checker: checker))
-        w.collectionBehavior = .fullScreenPrimary
-        w.isReleasedWhenClosed = false
-        w.center()
-        return w
+/// The window a click on the menu bar icon opens: the live camera picture next to one bar per check,
+/// sized to the window so it reads well in full screen. The camera stays on while the window is on
+/// screen; the picture is only shown, never saved.
+final class LiveWindow: NSObject, NSWindowDelegate {
+    private var window: NSWindow?
+    private let checker: Checker
+    private let showMenu: () -> Void
+
+    init(checker: Checker, showMenu: @escaping () -> Void) {
+        self.checker = checker
+        self.showMenu = showMenu
+    }
+
+    func show() {
+        if window == nil {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 520),
+                             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            w.title = "Posture"
+            w.contentView = NSHostingView(rootView: LiveView(checker: checker, showMenu: showMenu))
+            w.collectionBehavior = .fullScreenPrimary
+            w.isReleasedWhenClosed = false
+            w.delegate = self
+            w.center()
+            window = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        checker.showingPicture = window?.occlusionState.contains(.visible) == true
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        checker.showingPicture = false
+        window = nil
     }
 }
 
 struct LiveView: View {
     @ObservedObject var checker: Checker
+    let showMenu: () -> Void
 
     var body: some View {
-        if case .watching = checker.state, let r = checker.lastReading?.reading, !r.checks.isEmpty {
-            LivePanel(reading: r)
-        } else {
-            LivePanel(message: checker.statusLine, hint: hint)
+        HStack(spacing: 0) {
+            CameraPreview(session: checker.camera.session)
+                .aspectRatio(1328.0 / 1760, contentMode: .fit)
+                .background(Color.black)
+            ZStack(alignment: .bottomTrailing) {
+                if case .watching = checker.state, let r = checker.lastReading?.reading, !r.checks.isEmpty {
+                    LivePanel(reading: r)
+                } else {
+                    LivePanel(message: checker.statusLine, hint: hint, action: action)
+                }
+                Button(action: showMenu) { Image(systemName: "ellipsis.circle").font(.title2) }
+                    .buttonStyle(.borderless)
+                    .help("Pause, Calibrate, Settings, Open at Login, Quit")
+                    .padding(10)
+            }
         }
     }
 
     private var hint: String {
         switch checker.state {
-        case .notCalibrated: return "Choose Calibrate Posture… from the menu bar icon."
-        case .held: return checker.isPaused ? "Choose Resume from the menu bar icon." : "Checks start again on their own."
+        case .held: return checker.isPaused ? "" : "Checks start again on their own."
         case .watching(.noPerson): return "Sit in front of the camera."
         case .watching(.good): return "No check is turned on for this camera view."
         default: return ""
+        }
+    }
+
+    private var action: (title: String, run: () -> Void)? {
+        switch checker.state {
+        case .notCalibrated: return ("Calibrate…", checker.onOpenCalibration)
+        case .held where checker.isPaused: return ("Resume", checker.resume)
+        default: return nil
         }
     }
 }
@@ -44,6 +87,7 @@ struct LivePanel: View {
     var reading: PostureReading?
     var message = ""
     var hint = ""
+    var action: (title: String, run: () -> Void)?
 
     var body: some View {
         GeometryReader { g in
@@ -53,6 +97,7 @@ struct LivePanel: View {
                     VStack(spacing: u) {
                         Text(message).font(.system(size: 2.2 * u, weight: .semibold))
                         Text(hint).font(.system(size: 1.2 * u)).foregroundStyle(.secondary)
+                        if let action { Button(action.title, action: action.run).controlSize(.large) }
                     }
                     .multilineTextAlignment(.center)
                 }
