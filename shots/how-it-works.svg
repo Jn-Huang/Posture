@@ -12,7 +12,7 @@
 <rect x="150" y="150" width="120" height="48" rx="9" fill="#eeedfe" stroke="#9a93ea"/>
 <text x="210.0" y="179.0" text-anchor="middle" font-size="15" font-weight="600" fill="#3c3489">Face</text>
 <rect x="290" y="150" width="120" height="48" rx="9" fill="#eeedfe" stroke="#9a93ea"/>
-<text x="350.0" y="179.0" text-anchor="middle" font-size="15" font-weight="600" fill="#3c3489">Body pose</text>
+<text x="350.0" y="179.0" text-anchor="middle" font-size="15" font-weight="600" fill="#3c3489">Body, outline</text>
 <text x="424" y="179" font-size="13" font-weight="600" fill="#534ab7">Apple Vision</text>
 <path d="M210 198V214H350V198" fill="none" stroke="#8a9099" stroke-width="1.5"/>
 <path d="M280 214V228" fill="none" stroke="#8a9099" stroke-width="1.5" marker-end="url(#arrow)"/>

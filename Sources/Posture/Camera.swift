@@ -113,15 +113,19 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         }
     }
 
-    /// Vision's face rectangle (with its angles) and, from 2D body pose, head and shoulder points.
+    /// Vision's face rectangle (with its angles), head points from 2D body pose, and the shoulders:
+    /// from the person's outline with the camera in front of you, from body pose from the side.
     /// Points are in the units of `P2`.
     static func analyze(_ pixels: CVPixelBuffer) -> PoseFrame? {
         let width = CVPixelBufferGetWidth(pixels), height = CVPixelBufferGetHeight(pixels)
+        // Never judged against a calibration: a picture of another shape, should the camera switch to one.
+        guard P2.canPlace(width: width, height: height) else { return nil }
         func at(_ p: CGPoint) -> P2 { .vision(p.x, p.y, width: width, height: height) }
         let faces = VNDetectFaceRectanglesRequest()
         faces.revision = VNDetectFaceRectanglesRequestRevision3
         let body = VNDetectHumanBodyPoseRequest()
-        guard (try? VNImageRequestHandler(cvPixelBuffer: pixels, orientation: .up).perform([faces, body])) != nil,
+        let handler = VNImageRequestHandler(cvPixelBuffer: pixels, orientation: .up)
+        guard (try? handler.perform([faces, body])) != nil,
               // The largest face is the person at the computer.
               let face = faces.results?.max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height })
         else { return nil }
@@ -133,6 +137,20 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         f.yaw = face.yaw.map { $0.doubleValue * 180 / .pi }
         f.pitch = face.pitch.map { $0.doubleValue * 180 / .pi }
         f.roll = face.roll.map { $0.doubleValue * 180 / .pi }
+
+        // Close to the camera, body pose often finds no body at all, while the outline shows both
+        // shoulders. From the side, body pose also places them front to back (for head forward).
+        if abs(f.yaw ?? 0) < PostureBaseline.angledYaw {
+            f.outlineShoulders = true
+            let outline = VNGeneratePersonSegmentationRequest()
+            outline.qualityLevel = .fast
+            outline.outputPixelFormat = kCVPixelFormatType_OneComponent8
+            if (try? handler.perform([outline])) != nil, let mask = outline.results?.first?.pixelBuffer {
+                let s = PersonOutline(mask).shoulders(face: box)
+                f.leftShoulder = s.left.map(at)
+                f.rightShoulder = s.right.map(at)
+            }
+        }
 
         // The body whose nose is closest to that face.
         func noseDistance(_ o: VNHumanBodyPoseObservation) -> Double {
@@ -149,8 +167,24 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         f.rightEye = point(.rightEye)
         f.leftEar = point(.leftEar)
         f.rightEar = point(.rightEar)
-        f.leftShoulder = point(.leftShoulder)
-        f.rightShoulder = point(.rightShoulder)
+        if f.outlineShoulders != true {
+            f.leftShoulder = point(.leftShoulder)
+            f.rightShoulder = point(.rightShoulder)
+        }
         return f
+    }
+}
+
+extension PersonOutline {
+    init(_ mask: CVPixelBuffer) {
+        CVPixelBufferLockBaseAddress(mask, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(mask, .readOnly) }
+        let width = CVPixelBufferGetWidth(mask), height = CVPixelBufferGetHeight(mask), stride = CVPixelBufferGetBytesPerRow(mask)
+        let base = CVPixelBufferGetBaseAddress(mask)!.assumingMemoryBound(to: UInt8.self)
+        var values = [UInt8](repeating: 0, count: width * height)
+        for row in 0..<height {
+            for column in 0..<width { values[row * width + column] = base[row * stride + column] }
+        }
+        self.init(width: width, height: height, values: values)
     }
 }

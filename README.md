@@ -30,7 +30,10 @@ Right-click or Control-click it for the menu: Pause, Calibrate, Settings, Open a
 
 ## How it works
 
-<p align="center"><img src="shots/how-it-works.svg" alt="The built-in camera feeds two Apple Vision models, face and body pose. Posture compares them with your calibration, confirms the problem lasts, and shows a notice. Everything runs on your Mac" width="60%"></p>
+<p align="center"><img src="shots/how-it-works.svg" alt="The built-in camera feeds Apple Vision: face, body pose and your outline. Posture compares them with your calibration, confirms the problem lasts, and shows a notice. Everything runs on your Mac" width="60%"></p>
+
+With the camera in front of you, your shoulders come from your outline (Vision's person
+segmentation), which shows them even when body pose finds no body; from the side, from body pose.
 
 While checking, Posture uses about 7–9% of one CPU core (measured on an M3 MacBook Air). We also
 tried Vision's 3D body pose (`VNDetectHumanBodyPose3DRequest`): it used 19–29% of a core and its

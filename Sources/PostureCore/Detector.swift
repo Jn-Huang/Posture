@@ -163,6 +163,9 @@ public enum PostureScoring {
     /// Each problem's size relative to its threshold: 1 means exactly at the threshold.
     public static func scores(_ m: PostureMetrics, vs b: PostureBaseline, _ t: PostureThresholds) -> [PostureIssue: Double] {
         let bm = b.metrics
+        var m = m
+        // Shoulders found one way aren't compared with shoulders found the other: judge from the head.
+        if (m.outlineShoulders ?? false) != (bm.outlineShoulders ?? false) { m.forgetShoulders() }
         let u = bm.faceSize
         let sideways = b.view == .angled && b.facing != 0
         // From the side, forward movement shows up shortened by the sine of the viewing angle.

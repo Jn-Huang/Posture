@@ -59,6 +59,11 @@ final class PostureUnitTests: XCTestCase {
 
     // MARK: Calibration
 
+    func testOnlyPicturesThatMapIntoTheUnitsAreJudged() {
+        for (w, h) in [(640, 480), (1760, 1328), (480, 636), (1328, 1760)] { XCTAssertTrue(P2.canPlace(width: w, height: h), "\(w)x\(h)") }
+        for (w, h) in [(1920, 1080), (1280, 720), (1080, 1920), (1552, 1552)] { XCTAssertFalse(P2.canPlace(width: w, height: h), "\(w)x\(h)") }
+    }
+
     func testACalibrationWithoutEarsOrShouldersJudgesFramesThatHaveThem() throws {
         // Calibrated where Vision found only the face (the 640x480 picture, lid open wide).
         let b = try PostureBaseline.calibrate(Array(repeating: frame(shoulders: false, ears: 0), count: 10), at: t0)
