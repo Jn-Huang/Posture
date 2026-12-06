@@ -36,7 +36,7 @@ Close to the camera, Vision's body pose often finds no body. So with the camera 
 your shoulders come from your outline (Vision's person segmentation); from the side, from body pose
 on the picture shrunk to half size, where it finds you far more often.
 
-While checking, Posture uses about 7–9% of one CPU core (measured on an M3 MacBook Air). We also
+While checking, Posture uses about 8–9% of one CPU core (measured on an M3 MacBook Air). We also
 tried Vision's 3D body pose (`VNDetectHumanBodyPose3DRequest`): it used 19–29% of a core and its
 memory kept growing, so Posture stays with 2D.
 
