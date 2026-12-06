@@ -165,7 +165,7 @@ public enum PostureScoring {
         let bm = b.metrics
         var m = m
         // Shoulders found one way aren't compared with shoulders found the other: judge from the head.
-        if (m.outlineShoulders ?? false) != (bm.outlineShoulders ?? false) { m.forgetShoulders() }
+        if m.shoulderSource != bm.shoulderSource { m.forgetShoulders() }
         let u = bm.faceSize
         let sideways = b.view == .angled && b.facing != 0
         // From the side, forward movement shows up shortened by the sine of the viewing angle.

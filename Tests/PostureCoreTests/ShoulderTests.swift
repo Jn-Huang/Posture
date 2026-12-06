@@ -1,10 +1,12 @@
 import CoreGraphics
+import CoreImage
 import XCTest
 @testable import PostureCore
 
 /// Shoulders from the person's outline, on drawn masks: 100 columns by 120 rows, a head over a neck and
-/// shoulders that slope down outward.
-final class OutlineTests: XCTestCase {
+/// shoulders that slope down outward. Then the half-size picture body pose looks at from the side, and
+/// shoulders found different ways not being compared.
+final class ShoulderTests: XCTestCase {
     static let width = 100, height = 120
     /// The face, in Vision's coordinates (y up): columns 38-62, rows 15-55 from the top.
     let face = CGRect(x: 0.38, y: 1 - 55.0 / 120, width: 0.24, height: 40.0 / 120)
@@ -69,36 +71,64 @@ final class OutlineTests: XCTestCase {
         XCTAssertNotNil(s.right)
     }
 
-    // MARK: Not compared with body pose's shoulders
+    // MARK: The picture at half size
 
-    func frame(shoulderY: Double, outline: Bool?) -> PoseFrame {
+    func testThePictureAtHalfSizeIsWherePointsAreMappedBackFrom() throws {
+        let picture = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 480, height: 636))
+        let canvas = HalfPicture.canvas(picture)
+        XCTAssertEqual(canvas.extent, picture.extent)
+        let context = CIContext()
+        func value(_ x: Double, _ y: Double) -> Int {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            context.render(canvas, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: x * 480, y: y * 636, width: 1, height: 1),
+                           format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+            return Int(pixel[0])
+        }
+        // On the canvas the picture fills 0.25-0.75 across and the top half: just inside its edges, and just outside.
+        for (x, y) in [(0.26, 0.51), (0.74, 0.51), (0.26, 0.99), (0.74, 0.99)] { XCTAssertEqual(value(x, y), 255, "\(x), \(y)") }
+        for (x, y) in [(0.24, 0.75), (0.76, 0.75), (0.5, 0.49), (0.5, 0.1)] { XCTAssertEqual(value(x, y), 128, accuracy: 2, "\(x), \(y)") }
+        // A point found at the picture's corners there is at its corners.
+        let low = HalfPicture.picture(CGPoint(x: 0.25, y: 0.5)), high = HalfPicture.picture(CGPoint(x: 0.75, y: 1))
+        XCTAssertEqual(low.x, 0, accuracy: 1e-12)
+        XCTAssertEqual(low.y, 0, accuracy: 1e-12)
+        XCTAssertEqual(high.x, 1, accuracy: 1e-12)
+        XCTAssertEqual(high.y, 1, accuracy: 1e-12)
+    }
+
+    // MARK: Shoulders found different ways aren't compared
+
+    func frame(shoulderY: Double, source: ShoulderSource?) -> PoseFrame {
         var f = PoseFrame()
         f.face = FaceBox(cx: 0.67, cy: 0.6, w: 0.3, h: 0.35)
         f.yaw = 0
         f.leftShoulder = P2(0.97, shoulderY)
         f.rightShoulder = P2(0.37, shoulderY)
-        f.outlineShoulders = outline
+        f.shoulderSource = source
         return f
     }
 
     func testShouldersFoundDifferentlyAreNotCompared() throws {
         let t0 = Date(timeIntervalSince1970: 1_800_000_000)
-        let b = try PostureBaseline.calibrate(Array(repeating: frame(shoulderY: 0.3, outline: true), count: 10), at: t0)
-        XCTAssertEqual(b.metrics.outlineShoulders, true)
+        let b = try PostureBaseline.calibrate(Array(repeating: frame(shoulderY: 0.3, source: .outline), count: 10), at: t0)
+        XCTAssertEqual(b.metrics.shoulderSource, .outline)
         // Shoulders 0.12 higher, with the head still: the gap to the head shrinks by 40%.
-        let raised = try PostureMetrics(frame(shoulderY: 0.42, outline: true))
+        let raised = try PostureMetrics(frame(shoulderY: 0.42, source: .outline))
         XCTAssertGreaterThan(try XCTUnwrap(PostureScoring.scores(raised, vs: b, PostureThresholds())[.slouching]), 1)
-        // The same points from body pose: judged from the head alone, which hasn't moved.
-        let fromPose = try PostureMetrics(frame(shoulderY: 0.42, outline: nil))
-        XCTAssertNil(PostureScoring.scores(fromPose, vs: b, PostureThresholds())[.slouching])
-        XCTAssertEqual(PostureScoring.scores(fromPose, vs: b, PostureThresholds())[.leaningSideways] ?? 0, 0, accuracy: 1e-9)
+        // The same points found another way: judged from the head alone, which hasn't moved.
+        for other in [ShoulderSource.halfSizePose, nil] {
+            let elsewhere = try PostureMetrics(frame(shoulderY: 0.42, source: other))
+            XCTAssertNil(PostureScoring.scores(elsewhere, vs: b, PostureThresholds())[.slouching])
+            XCTAssertEqual(PostureScoring.scores(elsewhere, vs: b, PostureThresholds())[.leaningSideways] ?? 0, 0, accuracy: 1e-9)
+        }
     }
 
     func testACalibrationUsesTheWayMostOfItsFramesFoundTheShoulders() throws {
         let t0 = Date(timeIntervalSince1970: 1_800_000_000)
-        let frames = Array(repeating: frame(shoulderY: 0.3, outline: true), count: 7) + Array(repeating: frame(shoulderY: 0.1, outline: nil), count: 3)
+        let frames = Array(repeating: frame(shoulderY: 0.1, source: .outline), count: 3)
+            + Array(repeating: frame(shoulderY: 0.3, source: .halfSizePose), count: 5)
+            + Array(repeating: frame(shoulderY: 0.2, source: nil), count: 2)
         let b = try PostureBaseline.calibrate(frames, at: t0)
-        XCTAssertEqual(b.metrics.outlineShoulders, true)
-        XCTAssertEqual(try XCTUnwrap(b.metrics.shoulderY), 0.3, accuracy: 1e-9, "body pose's shoulders left out")
+        XCTAssertEqual(b.metrics.shoulderSource, .halfSizePose)
+        XCTAssertEqual(try XCTUnwrap(b.metrics.shoulderY), 0.3, accuracy: 1e-9, "the others' shoulders left out")
     }
 }

@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage
 import os
 import Vision
 import PostureCore
@@ -113,9 +114,9 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         }
     }
 
-    /// Vision's face rectangle (with its angles), head points from 2D body pose, and the shoulders:
-    /// from the person's outline with the camera in front of you, from body pose from the side.
-    /// Points are in the units of `P2`.
+    /// Vision's face rectangle (with its angles), head points from 2D body pose, and the shoulders: from
+    /// the person's outline with the camera in front of you, from body pose from the side. Points are in
+    /// the units of `P2`.
     static func analyze(_ pixels: CVPixelBuffer) -> PoseFrame? {
         let width = CVPixelBufferGetWidth(pixels), height = CVPixelBufferGetHeight(pixels)
         // Never judged against a calibration: a picture of another shape, should the camera switch to one.
@@ -123,9 +124,8 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         func at(_ p: CGPoint) -> P2 { .vision(p.x, p.y, width: width, height: height) }
         let faces = VNDetectFaceRectanglesRequest()
         faces.revision = VNDetectFaceRectanglesRequestRevision3
-        let body = VNDetectHumanBodyPoseRequest()
         let handler = VNImageRequestHandler(cvPixelBuffer: pixels, orientation: .up)
-        guard (try? handler.perform([faces, body])) != nil,
+        guard (try? handler.perform([faces])) != nil,
               // The largest face is the person at the computer.
               let face = faces.results?.max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height })
         else { return nil }
@@ -138,41 +138,52 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         f.pitch = face.pitch.map { $0.doubleValue * 180 / .pi }
         f.roll = face.roll.map { $0.doubleValue * 180 / .pi }
 
-        // Close to the camera, body pose often finds no body at all, while the outline shows both
-        // shoulders. From the side, body pose also places them front to back (for head forward).
+        let body = VNDetectHumanBodyPoseRequest()
+        // Where a point body pose found is in the picture.
+        var place: (CGPoint) -> CGPoint = { $0 }
         if abs(f.yaw ?? 0) < PostureBaseline.angledYaw {
-            f.outlineShoulders = true
+            // Close to the camera, body pose often finds no body at all, while the outline shows both shoulders.
+            f.shoulderSource = .outline
             let outline = VNGeneratePersonSegmentationRequest()
             outline.qualityLevel = .fast
             outline.outputPixelFormat = kCVPixelFormatType_OneComponent8
-            if (try? handler.perform([outline])) != nil, let mask = outline.results?.first?.pixelBuffer {
+            try? handler.perform([body, outline])
+            if let mask = outline.results?.first?.pixelBuffer {
                 let s = PersonOutline(mask).shoulders(face: box)
                 f.leftShoulder = s.left.map(at)
                 f.rightShoulder = s.right.map(at)
             }
+        } else {
+            // From the side, body pose also places the shoulders front to back (for head forward).
+            f.shoulderSource = .halfSizePose
+            try? VNImageRequestHandler(ciImage: HalfPicture.canvas(CIImage(cvPixelBuffer: pixels)), orientation: .up, options: [.ciContext: context]).perform([body])
+            place = HalfPicture.picture
         }
 
         // The body whose nose is closest to that face.
         func noseDistance(_ o: VNHumanBodyPoseObservation) -> Double {
             guard let n = try? o.recognizedPoint(.nose), n.confidence > 0 else { return .greatestFiniteMagnitude }
-            return hypot(n.location.x - box.midX, n.location.y - box.midY)
+            let p = place(n.location)
+            return hypot(p.x - box.midX, p.y - box.midY)
         }
         guard let pose = body.results?.min(by: { noseDistance($0) < noseDistance($1) }) else { return f }
         func point(_ joint: VNHumanBodyPoseObservation.JointName) -> P2? {
             guard let p = try? pose.recognizedPoint(joint), p.confidence >= 0.3 else { return nil }
-            return at(p.location)
+            return at(place(p.location))
         }
         f.nose = point(.nose)
         f.leftEye = point(.leftEye)
         f.rightEye = point(.rightEye)
         f.leftEar = point(.leftEar)
         f.rightEar = point(.rightEar)
-        if f.outlineShoulders != true {
+        if f.shoulderSource == .halfSizePose {
             f.leftShoulder = point(.leftShoulder)
             f.rightShoulder = point(.rightShoulder)
         }
         return f
     }
+
+    private static let context = CIContext()
 }
 
 extension PersonOutline {

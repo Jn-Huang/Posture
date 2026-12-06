@@ -13,18 +13,18 @@ public struct P2: Codable, Equatable {
     /// A point Vision found at (x, y), 0...1 across and up a `width` x `height` picture. The 1328x1760
     /// picture (or one scaled from it) is the 640x480 one's sensor area (1760x1328 at full size) turned
     /// upright: centred on it, a third taller and a quarter narrower.
+    public static func vision(_ x: Double, _ y: Double, width: Int, height: Int) -> P2 {
+        let aspect = Double(width) / Double(max(1, height))
+        if abs(aspect - 1328.0 / 1760) < 0.005 { return P2(2.0 / 3 + x - 0.5, 0.5 + (y - 0.5) * 1760 / 1328) }
+        return P2(x * aspect, y)
+    }
+
     /// Whether `vision` can place points from a `width` x `height` picture in these units: a 4:3 picture
     /// or the 1328x1760 one (or one scaled from either). Others, 16:9 or square, show a different part of
     /// the room, so their points can't be compared with a calibration.
     public static func canPlace(width: Int, height: Int) -> Bool {
         let aspect = Double(width) / Double(max(1, height))
         return abs(aspect - 4.0 / 3) < 0.01 || abs(aspect - 1328.0 / 1760) < 0.005
-    }
-
-    public static func vision(_ x: Double, _ y: Double, width: Int, height: Int) -> P2 {
-        let aspect = Double(width) / Double(max(1, height))
-        if abs(aspect - 1328.0 / 1760) < 0.005 { return P2(2.0 / 3 + x - 0.5, 0.5 + (y - 0.5) * 1760 / 1328) }
-        return P2(x * aspect, y)
     }
 }
 
@@ -53,9 +53,8 @@ public struct PoseFrame: Codable, Equatable {
     public var rightEar: P2?
     public var leftShoulder: P2?
     public var rightShoulder: P2?
-    /// True when the shoulder points come from the person's outline (`PersonOutline`, with the camera in
-    /// front of you), not from body pose. The two aren't compared with each other.
-    public var outlineShoulders: Bool?
+    /// How the shoulder points were found (nil: body pose on the whole picture, in older recordings).
+    public var shoulderSource: ShoulderSource?
     /// The MacBook's lid angle in degrees (see `LidTilt`), on Macs that report it.
     public var lid: Double?
 
@@ -90,7 +89,7 @@ public struct PostureMetrics: Codable, Equatable {
     public var rightEar: P2?
     public var leftShoulder: P2?
     public var rightShoulder: P2?
-    public var outlineShoulders: Bool?
+    public var shoulderSource: ShoulderSource?
 
     public init(_ f: PoseFrame) throws {
         guard let face = f.face, face.h > 0.02 else { throw PostureError.noFace }
@@ -118,7 +117,7 @@ public struct PostureMetrics: Codable, Equatable {
         rightEar = f.rightEar
         leftShoulder = f.leftShoulder
         rightShoulder = f.rightShoulder
-        outlineShoulders = f.outlineShoulders
+        shoulderSource = f.shoulderSource
     }
 
     /// As if the shoulders weren't in view.
@@ -178,8 +177,9 @@ public struct PostureBaseline: Codable, Equatable {
         var ms = frames.compactMap { try? PostureMetrics($0) }
         guard ms.count >= minFrames else { throw PostureError.notEnoughFrames(found: ms.count, needed: minFrames) }
         // One way of finding the shoulders for the whole calibration: the one most frames used.
-        let outline = ms.filter { $0.outlineShoulders == true }.count * 2 > ms.count
-        for i in ms.indices where (ms[i].outlineShoulders ?? false) != outline { ms[i].forgetShoulders() }
+        let sources: [ShoulderSource?] = [.outline, .halfSizePose, nil]
+        let source = sources.max { a, b in ms.filter { $0.shoulderSource == a }.count < ms.filter { $0.shoulderSource == b }.count }!
+        for i in ms.indices where ms[i].shoulderSource != source { ms[i].forgetShoulders() }
         let size = ms.map(\.faceSize).median!
         // Holding still matters: a baseline taken while moving is not a baseline.
         let ys = ms.map(\.headY)
@@ -213,7 +213,7 @@ public struct PostureBaseline: Codable, Equatable {
         m.rightEar = medPoint(\.rightEar)
         m.leftShoulder = medPoint(\.leftShoulder)
         m.rightShoulder = medPoint(\.rightShoulder)
-        m.outlineShoulders = outline
+        m.shoulderSource = source
 
         let view = classify(m)
         var facing = 0.0
