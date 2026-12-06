@@ -46,7 +46,28 @@ final class PostureUnitTests: XCTestCase {
         XCTAssertEqual(one.noseOffset!, -0.35, accuracy: 1e-9, "nose to one side of the only visible ear")
     }
 
+    func testTheTallerPicturesPointsLandWhereThe640x480PictureHasThem() {
+        XCTAssertEqual(P2.vision(0.675, 0.3, width: 640, height: 480), P2(0.9, 0.3))
+        // The same point in the 1328x1760 picture, centred on the same sensor area and a third taller.
+        let p = P2.vision(0.5 + 0.9 - 2.0 / 3, 0.5 + (0.3 - 0.5) * 1328 / 1760, width: 1328, height: 1760)
+        XCTAssertEqual(p.x, 0.9, accuracy: 1e-9)
+        XCTAssertEqual(p.y, 0.3, accuracy: 1e-9)
+        XCTAssertEqual(P2.vision(0.5, 0, width: 1328, height: 1760).y, -0.163, accuracy: 0.001, "below the 640x480 picture")
+        XCTAssertEqual(P2.vision(0, 0.5, width: 1328, height: 1760).x, 1.0 / 6, accuracy: 1e-9, "narrower")
+        XCTAssertEqual(P2.vision(0.2, 0.7, width: 480, height: 636), P2.vision(0.2, 0.7, width: 1328, height: 1760), "scaled down")
+    }
+
     // MARK: Calibration
+
+    func testACalibrationWithoutEarsOrShouldersJudgesFramesThatHaveThem() throws {
+        // Calibrated where Vision found only the face (the 640x480 picture, lid open wide).
+        let b = try PostureBaseline.calibrate(Array(repeating: frame(shoulders: false, ears: 0), count: 10), at: t0)
+        XCTAssertEqual(b.warnings, [.shouldersNotVisible])
+        let good = PostureScoring.scores(try PostureMetrics(frame()), vs: b, PostureThresholds())
+        XCTAssertTrue(good.values.allSatisfy { abs($0) < 0.1 }, "\(good)")
+        let slouch = PostureScoring.scores(try PostureMetrics(frame(cy: 0.45)), vs: b, PostureThresholds())
+        XCTAssertGreaterThan(slouch[.slouching] ?? 0, 1)
+    }
 
     func testCalibrationNeedsEnoughFrames() {
         XCTAssertThrowsError(try PostureBaseline.calibrate(Array(repeating: frame(), count: 5) + [PoseFrame(), PoseFrame(), PoseFrame()], at: t0)) {

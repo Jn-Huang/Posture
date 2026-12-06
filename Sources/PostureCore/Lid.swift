@@ -5,8 +5,8 @@ import Foundation
 /// calibrations carry the lid angle on Macs that report it, and a frame is turned back to the lid
 /// angle of the calibration it is compared with.
 public enum LidTilt {
-    /// 2 × tan(half the camera's vertical field of view). Provisional (about 46°), estimated from one
-    /// lid change in a work log; the tilt test measures it.
+    /// 2 × tan(half the vertical field of view of the camera's 640x480 picture, the unit of `P2`).
+    /// Provisional (about 46°), estimated from one lid change in a work log; the tilt test measures it.
     public static let k = 0.85
     /// Degrees further down Vision's pitch reads per degree the lid opens. Provisional, from the same
     /// lid change; the tilt test measures it.

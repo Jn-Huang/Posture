@@ -5,11 +5,10 @@ import XCTest
 final class LidTests: XCTestCase {
     let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
-    /// A camera like the MacBook's (`LidTilt.k`), `angle` degrees to your side. With the lid at 105° it
+    /// The MacBook's camera, `angle` degrees to your side. With the lid at 105° it
     /// looks at your head; each degree further open tilts it up by one.
     func camera(angle: Double, lid: Double) -> Camera {
         var c = Camera(angle: angle, distance: 0.75)
-        c.focal = 1 / LidTilt.k
         let a = (lid - 105) * .pi / 180
         (c.forward, c.up) = (c.forward * cos(a) + c.up * sin(a), c.up * cos(a) - c.forward * sin(a))
         return c

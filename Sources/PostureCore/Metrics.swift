@@ -2,15 +2,25 @@ import Foundation
 
 // MARK: Raw input
 
-/// A point in a camera frame, measured in frame heights: y runs from 0 (bottom) to 1 (top), and x is
-/// scaled by the frame's aspect ratio (0...aspect), so a distance means the same thing in both directions.
+/// A point in the camera's picture, measured in heights of its 640x480 picture: y runs from 0 (bottom)
+/// to 1 (top) and x from 0 to 4/3, so a distance means the same thing in both directions. The taller
+/// picture used where the camera has one (see `vision`) reaches from -0.16 to 1.16 up, 0.17 to 1.17 across.
 public struct P2: Codable, Equatable {
     public var x: Double
     public var y: Double
     public init(_ x: Double, _ y: Double) { self.x = x; self.y = y }
+
+    /// A point Vision found at (x, y), 0...1 across and up a `width` x `height` picture. The 1328x1760
+    /// picture (or one scaled from it) is the 640x480 one's sensor area (1760x1328 at full size) turned
+    /// upright: centred on it, a third taller and a quarter narrower.
+    public static func vision(_ x: Double, _ y: Double, width: Int, height: Int) -> P2 {
+        let aspect = Double(width) / Double(max(1, height))
+        if abs(aspect - 1328.0 / 1760) < 0.005 { return P2(2.0 / 3 + x - 0.5, 0.5 + (y - 0.5) * 1760 / 1328) }
+        return P2(x * aspect, y)
+    }
 }
 
-/// The face rectangle Vision found, in frame heights (center and size).
+/// The face rectangle Vision found, in the same units (center and size).
 public struct FaceBox: Codable, Equatable {
     public var cx: Double
     public var cy: Double
@@ -115,7 +125,7 @@ public enum CalibrationWarning: String, Codable, CaseIterable {
         case .steepAngle:
             return "The camera sees you from far to the side. Leaning in can turn your face out of its view; turning the laptop a little toward you helps."
         case .shouldersNotVisible:
-            return "Your shoulders aren't in view, so slouching is judged from your head alone. Tilting the screen back a little helps."
+            return "Posture couldn't see your shoulders, so slouching is judged from your head alone. Tilting the screen a little toward you helps."
         case .faceSmall:
             return "You're far from the camera, so small changes are hard to see."
         }

@@ -1,4 +1,5 @@
 import AVFoundation
+import os
 import Vision
 import PostureCore
 
@@ -20,6 +21,7 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private var analysisInterval: TimeInterval = 0.5
     private var lastAnalysis = Date.distantPast
     private var device: AVCaptureDevice?
+    private let output = AVCaptureVideoDataOutput()
 
     static var authorization: AVAuthorizationStatus { AVCaptureDevice.authorizationStatus(for: .video) }
 
@@ -42,6 +44,7 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                 return
             }
             session.startRunning()
+            usePortrait(device)
             // Fewer frames from the camera use less power; only two a second are analysed anyway.
             if let slowest = device.activeFormat.videoSupportedFrameRateRanges.min(by: { $0.minFrameRate < $1.minFrameRate }),
                (try? device.lockForConfiguration()) != nil {
@@ -58,9 +61,28 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         queue.async { self.session.stopRunning() }
     }
 
+    /// Where the camera has it, the 1328x1760 picture, scaled to 480x636 (see `P2.vision`). With the lid
+    /// open wide, Vision finds no body in the 640x480 picture but does in this taller one, at the same CPU.
+    private func usePortrait(_ device: AVCaptureDevice) {
+        func format(_ w: Int32, _ h: Int32) -> AVCaptureDevice.Format? {
+            device.formats.first {
+                let d = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
+                return d.width == w && d.height == h
+            }
+        }
+        guard format(1760, 1328) != nil, let portrait = format(1328, 1760), device.activeFormat != portrait,
+              (try? device.lockForConfiguration()) != nil else { return }
+        var settings = output.videoSettings ?? [:]
+        settings[kCVPixelBufferWidthKey as String] = 480
+        settings[kCVPixelBufferHeightKey as String] = 636
+        output.videoSettings = settings
+        device.activeFormat = portrait
+        device.unlockForConfiguration()
+        Logger(subsystem: "local.posture", category: "camera").info("picture: 1328x1760, scaled to 480x636")
+    }
+
     private func configure() {
         guard let camera = Self.builtIn, let input = try? AVCaptureDeviceInput(device: camera) else { return fail("Couldn't open the camera.") }
-        let output = AVCaptureVideoDataOutput()
         output.alwaysDiscardsLateVideoFrames = true
         output.setSampleBufferDelegate(self, queue: queue)
         session.beginConfiguration()
@@ -72,6 +94,7 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         session.addInput(input)
         session.addOutput(output)
         session.commitConfiguration()
+        usePortrait(camera)
         device = camera
     }
 
@@ -91,9 +114,10 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     }
 
     /// Vision's face rectangle (with its angles) and, from 2D body pose, head and shoulder points.
-    /// Points are in frame heights (see `P2`).
+    /// Points are in the units of `P2`.
     static func analyze(_ pixels: CVPixelBuffer) -> PoseFrame? {
-        let aspect = Double(CVPixelBufferGetWidth(pixels)) / Double(max(1, CVPixelBufferGetHeight(pixels)))
+        let width = CVPixelBufferGetWidth(pixels), height = CVPixelBufferGetHeight(pixels)
+        func at(_ p: CGPoint) -> P2 { .vision(p.x, p.y, width: width, height: height) }
         let faces = VNDetectFaceRectanglesRequest()
         faces.revision = VNDetectFaceRectanglesRequestRevision3
         let body = VNDetectHumanBodyPoseRequest()
@@ -104,7 +128,8 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
 
         var f = PoseFrame()
         let box = face.boundingBox
-        f.face = FaceBox(cx: box.midX * aspect, cy: box.midY, w: box.width * aspect, h: box.height)
+        let low = at(box.origin), high = at(CGPoint(x: box.maxX, y: box.maxY))
+        f.face = FaceBox(cx: (low.x + high.x) / 2, cy: (low.y + high.y) / 2, w: high.x - low.x, h: high.y - low.y)
         f.yaw = face.yaw.map { $0.doubleValue * 180 / .pi }
         f.pitch = face.pitch.map { $0.doubleValue * 180 / .pi }
         f.roll = face.roll.map { $0.doubleValue * 180 / .pi }
@@ -117,7 +142,7 @@ final class PostureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         guard let pose = body.results?.min(by: { noseDistance($0) < noseDistance($1) }) else { return f }
         func point(_ joint: VNHumanBodyPoseObservation.JointName) -> P2? {
             guard let p = try? pose.recognizedPoint(joint), p.confidence >= 0.3 else { return nil }
-            return P2(p.location.x * aspect, p.location.y)
+            return at(p.location)
         }
         f.nose = point(.nose)
         f.leftEye = point(.leftEye)

@@ -40,8 +40,8 @@ final class PostureSimulationTests: XCTestCase {
         XCTAssertEqual(try calibrate(angle: 0, seed: 1).warnings, [])
         XCTAssertFalse(try calibrate(angle: -45, seed: 1).warnings.contains(.steepAngle))
         XCTAssertTrue(try calibrate(angle: -62, seed: 1).warnings.contains(.steepAngle))
-        // Close, high camera: shoulders fall out of the picture.
-        XCTAssertTrue(try calibrate(angle: 0, seed: 1, distance: 0.42, height: 0.3).warnings.contains(.shouldersNotVisible))
+        // Very close: the shoulders fall below the picture.
+        XCTAssertTrue(try calibrate(angle: 0, seed: 1, distance: 0.4, height: 0.12).warnings.contains(.shouldersNotVisible))
     }
 
     // MARK: Poses (guided sessions)

@@ -109,8 +109,8 @@ struct Camera {
     var forward: V3
     var right: V3
     var up: V3
-    var focal = 1.0        // in frame heights: about a 53° vertical field of view
-    var aspect = 4.0 / 3.0
+    /// The MacBook camera (see `LidTilt.k`), in Posture's units (see `P2`).
+    var focal = 1 / LidTilt.k
 
     /// A camera `distance` metres away, `angle` degrees toward your left (negative: your right),
     /// at `height` metres relative to your shoulders, aimed at your head.
@@ -125,10 +125,11 @@ struct Camera {
         let v = w - position
         let depth = v.dot(forward)
         guard depth > 0.05 else { return nil }
-        return P2(aspect / 2 + focal * v.dot(right) / depth, 0.5 + focal * v.dot(up) / depth)
+        return P2(2.0 / 3 + focal * v.dot(right) / depth, 0.5 + focal * v.dot(up) / depth)
     }
 
-    func inFrame(_ q: P2) -> Bool { q.x >= 0.01 && q.x <= aspect - 0.01 && q.y >= 0.02 && q.y <= 0.99 }
+    /// The portrait picture: 46° wide and 59° high.
+    func inFrame(_ q: P2) -> Bool { abs(q.x - 2.0 / 3) <= 0.49 && abs(q.y - 0.5) <= 0.65 }
 }
 
 /// Deterministic noise.

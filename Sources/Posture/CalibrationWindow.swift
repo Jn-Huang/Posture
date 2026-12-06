@@ -267,7 +267,7 @@ struct CalibrationView: View {
     }
 }
 
-/// The live camera picture, mirrored like a mirror.
+/// The whole live camera picture, mirrored like a mirror.
 struct CameraPreview: NSViewRepresentable {
     let session: AVCaptureSession
 
@@ -279,7 +279,7 @@ struct CameraPreview: NSViewRepresentable {
 
         init(session: AVCaptureSession) {
             preview = AVCaptureVideoPreviewLayer(session: session)
-            preview.videoGravity = .resizeAspectFill
+            preview.videoGravity = .resizeAspect
             super.init(frame: .zero)
             layer = preview
             wantsLayer = true
